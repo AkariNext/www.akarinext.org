@@ -4,39 +4,25 @@ import Layout from "../../layouts/Layout.astro";
 import {
 	type CmsPost,
 	type CmsSeries,
-	cmsClient,
 	getMediaUrl,
+	getPosts,
+	getSeriesList,
+	postsInSeries,
 } from "../../lib/cms";
 
-export const prerender = false;
-
-const slug = (Astro.params.slug || "").trim();
-let series: CmsSeries | null = null;
-let posts: CmsPost[] = [];
-
-try {
-	const found = slug
-		? await cmsClient
-				.items<CmsSeries>("series")
-				.readByQuery({ limit: 1, where: { slug: { equals: slug } } })
-		: [];
-	series = found[0] || null;
-	if (series)
-		posts = await cmsClient.items<CmsPost>("posts").readByQuery({
-			limit: 200,
-			// 連載は番号順に読ませる。番号未設定の記事は公開日で後ろに並ぶ
-			sort: ["series_order", "published_date"],
-			where: { series: { equals: series.id } },
-		});
-} catch (error) {
-	console.error("[Series] Error fetching data", error);
+export async function getStaticPaths() {
+	const [list, posts] = await Promise.all([getSeriesList(), getPosts()]);
+	return list.map((series) => ({
+		params: { slug: series.slug },
+		props: { series, posts: postsInSeries(posts, series.id) },
+	}));
 }
-
-const notFound = !series;
-if (notFound) {
-	Astro.response.status = 404;
-	Astro.response.statusText = "Not Found";
-}
+const { series, posts } = Astro.props as {
+	series: CmsSeries;
+	posts: CmsPost[];
+};
+const slug = series.slug;
+const notFound = false;
 
 const cover = getMediaUrl(series?.cover_image);
 const title = notFound ? "シリーズが見つかりません" : (series?.title ?? "");

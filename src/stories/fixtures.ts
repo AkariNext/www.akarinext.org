@@ -1,7 +1,7 @@
 /**
  * Storybook で使う見本のデータ。
  *
- * 実物は PocketBase から来るが、Storybook は CMS に繋がない。
+ * 実物は src/content/ から来るが、Storybook はコンテンツを読まない。
  * 型は本物と同じものを使い、抜けや型違いに気づけるようにしておく。
  */
 import type { CmsMember, CmsPost, CmsSeries } from "../lib/cms-types";
@@ -16,12 +16,9 @@ export const member: CmsMember = {
 	bio: "AkariNext の運営。インフラの引っ越しとサーバー監視を担当しています。",
 	location: "東京",
 	location_public: true,
-	games_public: true,
 	social_links: [
 		{ platform: "github", id: "yupix", url: "https://github.com/yupix" },
 	],
-	playing_games: [],
-	finished_games: [],
 	createdAt: "2026-01-01T00:00:00Z",
 	updatedAt: "2026-08-01T00:00:00Z",
 };
@@ -72,8 +69,6 @@ export const series: CmsSeries = {
 	description: "触ったことのないところから始めて、作れるようになるまでの記録。",
 	cover_image: null,
 	status: "published",
-	owner: member.id,
-	editors: [],
 	createdAt: "2026-03-01T00:00:00Z",
 	updatedAt: "2026-08-01T00:00:00Z",
 };

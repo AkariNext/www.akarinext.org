@@ -11,11 +11,11 @@ import {
 } from "lucide-astro";
 import Layout from "../../layouts/Layout.astro";
 import {
-	type CmsGame,
 	type CmsMember,
 	type CmsPost,
-	cmsClient,
 	getMediaUrl,
+	getMembers,
+	getPosts,
 } from "../../lib/cms";
 import {
 	safeSocialUrl,
@@ -23,63 +23,14 @@ import {
 	socialPlatformOf,
 } from "../../lib/social-links";
 
-const { id } = Astro.params;
-if (!id) return Astro.redirect("/404");
-
-interface GamePlayer {
-	game: CmsGame;
-	status: "playing" | "finished";
-	skill_level?: string;
-	impression?: string;
-	recruitment?: string;
+export async function getStaticPaths() {
+	const [members, posts] = await Promise.all([getMembers(), getPosts()]);
+	return members.map((user) => ({
+		params: { id: user.id },
+		props: { user, posts: posts.filter((p) => p.author?.id === user.id) },
+	}));
 }
-
-let user: CmsMember | null = null;
-let games: GamePlayer[] = [];
-let posts: CmsPost[] = [];
-
-try {
-	const users = await cmsClient
-		.items<CmsMember>("authors")
-		.readByQuery({ where: { id: { equals: id } }, limit: 1 });
-	user = users[0] || null;
-
-	if (user) {
-		const appendGames = (
-			entries: CmsMember["playing_games"] | CmsMember["finished_games"],
-			status: GamePlayer["status"],
-		) => {
-			if (!Array.isArray(entries)) return;
-			entries.forEach((entry) => {
-				if (entry.game && typeof entry.game === "object")
-					games.push({
-						game: entry.game,
-						status,
-						skill_level: entry.skill_level,
-						impression: entry.impression,
-						recruitment: entry.recruitment,
-					});
-			});
-		};
-		// 非公開にしている人のゲーム棚は集めない
-		if (user.games_public) {
-			appendGames(user.playing_games, "playing");
-			appendGames(user.finished_games, "finished");
-		}
-
-		const allPosts = await cmsClient
-			.items<CmsPost>("posts")
-			.readByQuery({ sort: ["-published_date", "-createdAt"], limit: 100 });
-		posts = allPosts.filter(
-			(post) =>
-				post.author && typeof post.author === "object" && post.author.id === id,
-		);
-	}
-} catch (error) {
-	console.error("Error fetching user profile:", error);
-}
-
-if (!user) return Astro.redirect("/404");
+const { user, posts } = Astro.props as { user: CmsMember; posts: CmsPost[] };
 
 const name = user.name || user.username;
 const avatar = getMediaUrl(user.avatar);
@@ -119,33 +70,9 @@ const socialIcon = (platform?: string) => {
 			return Globe;
 	}
 };
-
-const skillLabel = (value?: string) =>
-	({
-		casual: "カジュアル",
-		intermediate: "中級",
-		expert: "エキスパート",
-		better_than_you: "あなたより上手",
-	})[value || ""] || null;
-const impressionLabel = (value?: string) =>
-	({
-		obsessed: "夢中",
-		love: "大好き",
-		like: "わりと好き",
-		meh: "ビミョーかも",
-		give_up: "ギブアップ",
-	})[value || ""] || null;
-const recruitmentLabel = (value?: string) =>
-	({
-		looking_for_group: "グループ募集中",
-		invite_anytime: "いつでも誘って",
-		need_hints: "ヒント歓迎",
-		can_teach: "教えられます",
-		discussion_welcome: "議論歓迎",
-	})[value || ""] || null;
 ---
 
-<Layout title={name} description={`${name}のプロフィール、記事、ゲームコレクション`}>
+<Layout title={name} description={`${name}のプロフィールと記事`}>
   <div class="member-page container">
     <header class="member-hero">
       <div class="member-avatar">
@@ -170,7 +97,6 @@ const recruitmentLabel = (value?: string) =>
       </div>
       <dl class="member-counts">
         <div><dt>記事</dt><dd>{posts.length}</dd></div>
-        <div><dt>ゲーム</dt><dd>{games.length}</dd></div>
       </dl>
     </header>
 
@@ -191,27 +117,6 @@ const recruitmentLabel = (value?: string) =>
           </article>)}
         </div> : <p class="section-empty">執筆した記事はまだありません。</p>}
       </section>
-
-      <aside class="member-games">
-        <header class="section-head">
-          <div><p>Games</p><h2>ゲーム</h2></div>
-          <span>{games.length} タイトル</span>
-        </header>
-        {!user.games_public ? <p class="section-empty">ゲーム棚は非公開です。</p> : games.length > 0 ? <div class="member-game-grid">
-          {games.map((entry) => {
-            const cover = getMediaUrl(entry.game.cover_image);
-            const details = [skillLabel(entry.skill_level), impressionLabel(entry.impression), recruitmentLabel(entry.recruitment)].filter(Boolean);
-            return <article class="member-game">
-              <div class="member-game__cover">{cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <div><Gamepad2 aria-hidden="true" /></div>}</div>
-              <div class="member-game__caption">
-                <h3>{entry.game.name}</h3>
-                <p>{entry.status === "playing" ? "プレイ中" : "プレイ終了"}</p>
-                {details.length > 0 && <small>{details.join(" ・ ")}</small>}
-              </div>
-            </article>;
-          })}
-        </div> : <p class="section-empty">登録されているゲームはまだありません。</p>}
-      </aside>
     </div>
   </div>
 </Layout>
@@ -234,13 +139,13 @@ const recruitmentLabel = (value?: string) =>
   .member-socials a > span { display: inline-flex; align-items: baseline; gap: var(--space-xs); }
   .member-socials strong { color: var(--color-ink-2); font-weight: 600; }
   .member-socials small { color: var(--color-muted); font-size: var(--text-xs); }
-  .member-counts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-block-start: var(--rule-hair) solid var(--color-rule); }
+  .member-counts { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); border-block-start: var(--rule-hair) solid var(--color-rule); }
   .member-counts div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); padding: var(--space-md) var(--space-lg) 0; }
   .member-counts div + div { padding-inline-start: var(--space-lg); border-inline-start: var(--rule-hair) solid var(--color-rule); }
   .member-counts dt { color: var(--color-muted); font-size: var(--text-sm); }
   .member-counts dd { font-family: var(--font-display); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
   .member-content { display: grid; gap: var(--space-3xl); padding-block-start: var(--space-2xl); }
-  .member-posts, .member-games { min-width: 0; }
+  .member-posts { min-width: 0; }
   .section-head { display: flex; align-items: end; justify-content: space-between; gap: var(--space-md); padding-block-end: var(--space-md); border-block-end: var(--rule-hair) solid var(--color-rule-strong); }
   .section-head > div { display: grid; gap: var(--space-xs); }
   .section-head h2 { font-size: var(--text-xl); line-height: 1.25; }
@@ -255,19 +160,8 @@ const recruitmentLabel = (value?: string) =>
   .member-post > div > p { max-width: 62ch; color: var(--color-ink-2); line-height: 1.8; }
   .member-post__read { display: inline-flex; align-items: center; justify-self: end; gap: var(--space-xs); color: var(--color-accent); white-space: nowrap; }
   .member-post__read svg { width: 1em; height: 1em; }
-  .member-game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xl) var(--space-md); padding-block-start: var(--space-xl); }
-  .member-game { display: grid; align-content: start; gap: var(--space-sm); min-width: 0; }
-  .member-game__cover { width: 100%; aspect-ratio: 3 / 4; overflow: hidden; background: var(--color-paper-2); }
-  .member-game__cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .member-game__cover > div { display: grid; height: 100%; place-items: center; color: var(--color-muted); }
-  .member-game__cover svg { width: var(--space-xl); height: var(--space-xl); }
-  .member-game__caption { display: grid; gap: var(--space-2xs); }
-  .member-game h3 { font-size: var(--text-base); line-height: 1.45; overflow-wrap: anywhere; }
-  .member-game__caption p { color: var(--color-accent); font-size: var(--text-sm); }
-  .member-game__caption small { color: var(--color-muted); font-size: var(--text-xs); line-height: 1.5; }
   .section-empty { padding-block: var(--space-2xl); color: var(--color-muted); }
   @media (hover: hover) and (pointer: fine) { .member-post h3 a:hover, .member-socials a:hover { color: var(--color-accent); } }
   @media (min-width: 48rem) { .member-hero { grid-template-columns: 10rem minmax(0, 1fr) auto; align-items: end; } .member-avatar { width: 10rem; } .member-counts { grid-column: 3; grid-row: 1; align-self: stretch; min-width: 12rem; grid-template-columns: minmax(0, 1fr); border-block: 0; border-inline-start: var(--rule-hair) solid var(--color-rule); } .member-counts div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: var(--space-lg); padding: var(--space-md) 0 var(--space-md) var(--space-lg); } .member-counts div + div { padding-inline-start: var(--space-lg); border-inline-start: 0; border-block-start: var(--rule-hair) solid var(--color-rule); } .member-counts dd { font-size: var(--text-xl); text-align: end; } .member-post { grid-template-columns: 8rem minmax(0, 1fr); } .member-post__read { grid-column: 2; } }
-  @media (min-width: 64rem) { .member-content { grid-template-columns: minmax(0, 1.7fr) minmax(20rem, 0.85fr); align-items: start; } .member-games { position: sticky; inset-block-start: 7rem; } }
   @media (max-width: 39.99rem) { .member-page { padding-block-start: var(--space-xl); } .member-hero { grid-template-columns: 5.5rem minmax(0, 1fr); gap: var(--space-lg) var(--space-md); } .member-avatar { width: 5.5rem; } .member-title h1 { font-size: var(--text-2xl); } .member-bio { font-size: var(--text-base); } .member-content { gap: var(--space-2xl); } .member-post h3 { font-size: var(--text-md); } }
 </style>

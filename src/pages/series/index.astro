@@ -1,28 +1,9 @@
 ---
 import { BookOpen, Layers } from "lucide-astro";
 import Layout from "../../layouts/Layout.astro";
-import {
-	type CmsPost,
-	type CmsSeries,
-	cmsClient,
-	getMediaUrl,
-} from "../../lib/cms";
+import { getMediaUrl, getPosts, getSeriesList } from "../../lib/cms";
 
-export const prerender = false;
-
-let series: CmsSeries[] = [];
-let posts: CmsPost[] = [];
-try {
-	[series, posts] = await Promise.all([
-		cmsClient.items<CmsSeries>("series").readByQuery({ sort: ["-createdAt"] }),
-		// 記事側から件数と最終更新を集計する。posts の取得上限は 200 件（pbFetchList の既定）。
-		cmsClient
-			.items<CmsPost>("posts")
-			.readByQuery({ limit: 200, sort: ["-published_date", "-createdAt"] }),
-	]);
-} catch (error) {
-	console.error("[Series] Error fetching data", error);
-}
+const [series, posts] = await Promise.all([getSeriesList(), getPosts()]);
 
 /** シリーズ ID ごとの記事数と最新公開日 */
 const stats = new Map<string, { count: number; latest: string }>();

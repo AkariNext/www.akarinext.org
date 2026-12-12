@@ -1,8 +1,8 @@
 ---
 import "../styles/global.css";
 import { ClientRouter } from "astro:transitions";
-import { LogOut, UserRound } from "lucide-astro";
-import { type CmsSettings, cmsClient, getMediaUrl } from "../lib/cms";
+import { UserRound } from "lucide-astro";
+import { site } from "../lib/site";
 
 interface Props {
 	title: string;
@@ -13,19 +13,7 @@ interface Props {
 	ogType?: "website" | "article";
 	structuredData?: Record<string, unknown>;
 }
-let globalSettings = {
-	site_title: "AkariNext",
-	site_logo: null as string | null,
-};
-try {
-	const settings = await cmsClient.singleton<CmsSettings>("settings").read();
-	if (settings) {
-		if (settings.site_title) globalSettings.site_title = settings.site_title;
-		globalSettings.site_logo = getMediaUrl(settings.site_logo) || null;
-	}
-} catch (error) {
-	console.error("Failed to load global settings", error);
-}
+const globalSettings = { site_title: site.title, site_logo: site.logo };
 const {
 	title,
 	description: propDesc,
@@ -35,8 +23,6 @@ const {
 	ogType = "website",
 	structuredData,
 } = Astro.props;
-const currentUser = Astro.locals.user;
-const currentUserAvatar = getMediaUrl(currentUser?.avatar);
 const siteTitle =
 	title && title !== globalSettings.site_title
 		? `${title} | ${globalSettings.site_title}`
@@ -51,7 +37,6 @@ const currentPath = Astro.url.pathname;
 const navItems = [
 	{ label: "記事", path: "/posts" },
 	{ label: "シリーズ", path: "/series" },
-	{ label: "ゲーム", path: "/games" },
 	{ label: "お知らせ", path: "/announcements" },
 ];
 const isActive = (path: string) =>
@@ -107,18 +92,10 @@ const isActive = (path: string) =>
           ))}
           </nav>
           <div class="account" data-account>
-            <button type="button" class="edge-account account__trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu" aria-label={currentUser ? `${currentUser.name || currentUser.username} のメニュー` : "アカウントメニュー"}>
-              {currentUserAvatar ? <img src={currentUserAvatar} alt="" width="28" height="28" /> : <UserRound aria-hidden="true" />}
+            <button type="button" class="edge-account account__trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu" aria-label="表示設定">
+              <UserRound aria-hidden="true" />
             </button>
             <div class="account__menu" id="account-menu" role="menu" hidden>
-              {currentUser ? (
-                <>
-                  <a class="account__item" role="menuitem" href="/dashboard">マイページ</a>
-                  <a class="account__item" role="menuitem" href={`/users/${currentUser.id}`}>公開プロフィール</a>
-                </>
-              ) : (
-                <a class="account__item" role="menuitem" href="/auth/login">ログイン</a>
-              )}
               <div class="account__row">
                 <span id="theme-label">配色</span>
                 <div class="account__segment" role="group" aria-labelledby="theme-label">
@@ -126,11 +103,6 @@ const isActive = (path: string) =>
                   <button type="button" data-theme-choice="dark" aria-pressed="false">ダーク</button>
                 </div>
               </div>
-              {currentUser && (
-                <form method="POST" action="/auth/logout" data-astro-reload>
-                  <button type="submit" class="account__item account__item--button account__item--danger" role="menuitem"><LogOut aria-hidden="true" />ログアウト</button>
-                </form>
-              )}
             </div>
           </div>
         </div>
@@ -139,7 +111,7 @@ const isActive = (path: string) =>
     <main class="site-main"><slot /></main>
     <footer class="site-colophon">
       <div class="container colophon-inner">
-        <p>{globalSettings.site_title} は、つくる人と遊ぶ人のためのコミュニティーです。記事、ゲームの記録、サーバー情報をメンバー自身の言葉で残します。</p>
+        <p>{globalSettings.site_title} は、つくる人と遊ぶ人のためのコミュニティーです。記事をメンバー自身の言葉で残します。</p>
         <p>© {new Date().getFullYear()} {globalSettings.site_title}</p>
         <nav aria-label="フッターナビゲーション"><a href="/privacy">プライバシー</a><a href="/terms">利用規約</a></nav>
       </div>

@@ -1,10 +1,10 @@
 ## ルール
 
-- PocketBase（backend）のコレクションや API を変更した場合は、必要に応じて docs およびフロント（Astro）の `src/lib/cms.ts` / `src/lib/cms-types.ts` を確認・更新すること。
-- スキーマ変更は `backend/pb_migrations/` にマイグレーションとしてコミットすること（管理画面で変更すると自動生成される）。
+- コンテンツは `src/content/` に置く（記事・お知らせは Markdown、メンバー・シリーズは JSON、タグは `tags.json`）。スキーマは `src/content.config.ts`
+- スキーマを変えたら `src/lib/cms.ts` と `src/lib/cms-types.ts`、必要なら `README.md` の書き方の説明も更新すること
+- 画像は `public/media/` に置き、`/media/...` で参照する
 
 ## 使用技術
 
-- Astro（フロント、SSR）
-- PocketBase（CMS・backend、Dokploy 等で Self-host）
-- InfluxDB + `scripts/monitor.ts`（ゲームサーバー監視）
+- Astro（完全な静的サイト。サーバーもログインも無い）
+- Storybook（UI 部品の確認）

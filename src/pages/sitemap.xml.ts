@@ -1,7 +1,5 @@
 import type { APIRoute } from "astro";
-import { type CmsPost, cmsClient } from "../lib/cms";
-
-export const prerender = false;
+import { getPosts, getSeriesList } from "../lib/cms";
 
 const origin = "https://www.akarinext.org";
 const escapeXml = (value: string) =>
@@ -18,15 +16,7 @@ const escapeXml = (value: string) =>
 	);
 
 export const GET: APIRoute = async () => {
-	let posts: CmsPost[] = [];
-	try {
-		posts = await cmsClient.items<CmsPost>("posts").readByQuery({
-			limit: 500,
-			sort: ["-published_date", "-createdAt", "-id"],
-		});
-	} catch (error) {
-		console.error("[Sitemap] Error fetching posts", error);
-	}
+	const [posts, series] = await Promise.all([getPosts(), getSeriesList()]);
 
 	const tagSlugs = new Set<string>();
 	for (const post of posts)
@@ -34,7 +24,11 @@ export const GET: APIRoute = async () => {
 	const entries = [
 		{ path: "/", updated: undefined },
 		{ path: "/posts", updated: posts[0]?.updatedAt },
-		{ path: "/games", updated: undefined },
+		{ path: "/series", updated: undefined },
+		...series.map((item) => ({
+			path: `/series/${item.slug}`,
+			updated: undefined,
+		})),
 		{ path: "/announcements", updated: undefined },
 		...posts.map((post) => ({
 			path: `/posts/${post.slug || post.id}`,

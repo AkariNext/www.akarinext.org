@@ -1,0 +1,12 @@
+{
+	"name": "yupix",
+	"is_staff": true,
+	"bio": "AkariNext の運営。",
+	"social_links": [
+		{
+			"platform": "github",
+			"id": "yupix",
+			"url": "https://github.com/yupix"
+		}
+	]
+}

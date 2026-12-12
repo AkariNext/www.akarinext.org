@@ -1,41 +1,13 @@
 /**
- * CMS（PocketBase）レスポンス用の型定義
- * PocketBase の生レコードは src/lib/cms.ts でこの形に整形される
+ * ページが受け取るコンテンツの型。
+ * src/content/ のエントリは src/lib/cms.ts でこの形に整形される
  */
 
 export interface CmsMedia {
-	/** 表示用の絶対 URL */
+	/** 表示用の URL（public/ 以下ならルート相対パス） */
 	url: string;
 	name?: string;
 	alternativeText?: string | null;
-}
-
-export interface CmsSettings {
-	id: string;
-	site_title?: string | null;
-	site_description?: string | null;
-	site_logo?: CmsMedia | null;
-}
-
-export interface CmsGame {
-	id: string;
-	name: string;
-	slug: string;
-	description?: string | null;
-	cover_image?: CmsMedia | null;
-	createdAt: string;
-	updatedAt: string;
-}
-
-export type GameListKind = "playing" | "finished";
-
-export interface CmsGameEntry {
-	id: string;
-	list: GameListKind;
-	game: CmsGame;
-	skill_level?: string;
-	impression?: string;
-	recruitment?: string;
 }
 
 /** コミュニティメンバー（投稿の作者） */
@@ -50,11 +22,7 @@ export interface CmsMember {
 	location?: string | null;
 	/** 所在地を公開ページに出すか */
 	location_public?: boolean;
-	/** ゲーム棚を公開ページに出すか */
-	games_public?: boolean;
 	social_links?: { platform?: string; id?: string; url?: string }[];
-	playing_games?: CmsGameEntry[];
-	finished_games?: CmsGameEntry[];
 	createdAt: string;
 	updatedAt: string;
 }
@@ -75,10 +43,6 @@ export interface CmsSeries {
 	description?: string | null;
 	cover_image?: CmsMedia | null;
 	status?: string | null;
-	/** 作成者。消せるのはこの人だけ */
-	owner?: string | null;
-	/** 共同編集者。設定を一緒に直せる */
-	editors?: string[];
 	createdAt: string;
 	updatedAt: string;
 }
@@ -110,18 +74,6 @@ export interface CmsAnnouncement {
 	title: string;
 	content?: string | null;
 	published_date?: string | null;
-	createdAt: string;
-	updatedAt: string;
-}
-
-export interface CmsGameServer {
-	id: string;
-	name: string;
-	type: "minecraft" | "web" | "other";
-	ip: string;
-	port: number;
-	protocol?: string | null;
-	description?: string | null;
 	createdAt: string;
 	updatedAt: string;
 }
